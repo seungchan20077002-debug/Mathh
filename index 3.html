@@ -1,0 +1,280 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>수학 공식 학습 앱 (중등+고등, 상세)</title>
+<style>
+  :root{--bg:#f6f8ff;--card:#fff;--muted:#6b7280;--accent:#2b6cf6}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Inter,system-ui,-apple-system,"Apple SD Gothic Neo","Malgun Gothic",sans-serif;background:linear-gradient(180deg,#eef3ff 0%,var(--bg) 100%);color:#0f172a;padding:18px}
+  .app{max-width:1100px;margin:0 auto}
+  header{display:flex;align-items:center;gap:12px;margin-bottom:14px}
+  .dot{width:48px;height:48px;border-radius:10px;background:linear-gradient(135deg,var(--accent),#7c5cff);display:flex;align-items:center;justify-content:center;color:#fff;font-weight:700}
+  h1{margin:0;font-size:1.05rem}
+  .controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+  select,input[type="search"],button{padding:10px;border-radius:10px;border:1px solid rgba(15,23,42,0.06);background:var(--card);font-size:0.95rem}
+  .grid{display:grid;grid-template-columns:260px 1fr;gap:16px}
+  aside{background:var(--card);padding:12px;border-radius:12px;box-shadow:0 8px 20px rgba(11,20,56,0.04)}
+  .grade-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:8px}
+  .grade-btn{padding:8px;border-radius:8px;text-align:center;border:1px solid transparent;background:transparent;cursor:pointer}
+  .grade-btn.active{background:linear-gradient(90deg,rgba(43,108,246,0.12),rgba(124,92,255,0.08));border-color:rgba(43,108,246,0.12);font-weight:600}
+  main{padding:14px;border-radius:12px;background:var(--card);min-height:360px;box-shadow:0 8px 20px rgba(11,20,56,0.04)}
+  .cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px}
+  .card{background:linear-gradient(180deg,#fff,#fbfdff);padding:12px;border-radius:10px;border:1px solid rgba(11,20,56,0.04);display:flex;flex-direction:column;gap:8px;min-height:140px}
+  .expr{font-family: "Times New Roman",serif;background:#f8fafc;border-radius:8px;padding:10px;white-space:pre-wrap}
+  .meta{color:var(--muted);font-size:0.9rem}
+  .small{font-size:0.9rem;color:var(--muted)}
+  .modal-back{position:fixed;inset:0;background:rgba(2,6,23,0.45);display:flex;align-items:center;justify-content:center;z-index:40}
+  .modal{background:var(--card);padding:16px;border-radius:12px;max-width:900px;width:94%;max-height:86vh;overflow:auto}
+  .btn{padding:8px 10px;border-radius:8px;border:1px solid rgba(15,23,42,0.06);background:var(--card);cursor:pointer}
+  .ok{background:linear-gradient(90deg,var(--accent),#7c5cff);color:white;border:0}
+  ol{margin:0 0 0 18px}
+  @media(max-width:900px){.grid{grid-template-columns:1fr}.grade-list{grid-template-columns:repeat(6,1fr)}}
+</style>
+<script>window.MathJax={tex:{inlineMath:[['$','$'],['\\(','\\)']]}};</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js" defer></script>
+</head>
+<body>
+<div class="app" role="application" aria-label="수학 공식 학습 앱">
+  <header>
+    <div class="dot">M</div>
+    <div>
+      <h1>스마트폰 — 중등·고등 수학 (상세)</h1>
+      <div class="small">중등 개념을 쉬운 말로, 고등 개념은 2025 교육과정 기준 핵심 설명·유도·예제 포함</div>
+    </div>
+  </header>
+
+  <div class="controls">
+    <select id="gradeSelect" aria-label="학년 선택"></select>
+    <select id="partSelect" aria-label="파트">
+      <option value="all">전체 단원</option>
+      <option value="number">수와 연산</option>
+      <option value="algebra">식과 방정식</option>
+      <option value="function">함수</option>
+      <option value="geometry">도형</option>
+      <option value="trig">삼각비</option>
+      <option value="prob">확률/통계</option>
+      <option value="linear">선형대수/행렬</option>
+      <option value="calc">미적분</option>
+    </select>
+    <input id="searchInput" type="search" placeholder="검색 (예: 피타고라스, 표준편차, 미분)" />
+    <div style="flex:1"></div>
+    <button id="resetBtn" class="btn">초기화</button>
+    <button id="downloadBtn" class="btn">데이터 다운로드</button>
+  </div>
+
+  <div class="grid">
+    <aside>
+      <strong>학년 선택</strong>
+      <div class="grade-list" id="gradeQuick"></div>
+      <hr />
+      <div class="small">'예제/상세 보기'를 누르면 유도·풀이가 팝업으로 열립니다.</div>
+    </aside>
+
+    <main>
+      <div class="small" id="countChip">로딩 중…</div>
+      <section id="cards" class="cards" aria-live="polite"></section>
+    </main>
+  </div>
+</div>
+
+<div id="modalRoot" class="hidden" aria-hidden="true"></div>
+
+<script>
+/* ---------- 데이터: 중1~중3(상세) + 고등(2025 기준 핵심 주제) ---------- */
+const FORMULAS = [
+  /* 중등 1 */
+  {id:1101, grade:"중등 1", part:"number", title:"분수의 덧셈/통분", 
+   explain:"분수가 서로 다른 분모를 가질 때 통분 후 더해요.",
+   content:"방법: 공통 분모를 만들어 분자를 더함.\n예: 1/3 + 1/4 = (4/12)+(3/12)=7/12",
+   examples:[{q:"3/5 + 2/3", a:"(9+10)/15=19/15", steps:["공통분모 15","3/5=9/15, 2/3=10/15","합=19/15"]}]},
+  {id:1102, grade:"중등 1", part:"number", title:"비율과 비례(비례식)", 
+   explain:"비례는 '같은 비'를 이용해 모르는 값을 구하는 방법이에요.",
+   content:"a:b = c:d 이면 ad = bc (교차곱).",
+   examples:[{q:"a:4 = 9:12이면 a는?", a:"a = 9*4/12 = 3", steps:["교차곱: a*12=9*4","a=36/12=3"]}]},
+  {id:1103, grade:"중등 1", part:"algebra", title:"일차방정식(기초)", 
+   explain:"한 번에 나오는 x의 차수가 1인 방정식을 풀어요.",
+   content:"형식 ax+b=0 → x = -b/a. 양변을 같은 수로 나누거나 더해 정리.",
+   examples:[{q:"5x-7=3", a:"x=2", steps:["5x=10","x=2"]}]},
+  {id:1104, grade:"중등 1", part:"geometry", title:"다각형 내각의 합", 
+   explain:"n각형은 삼각형 (n-2)개로 나눌 수 있으므로 각의 합이 나와요.",
+   content:"합 = 180°(n-2). 예: 5각형 → 180*(5-2)=540°",
+   examples:[{q:"7각형의 내각 합은?", a:"900°", steps:["180*(7-2)=180*5=900"]}]},
+
+  /* 중등 2 */
+  {id:2201, grade:"중등 2", part:"algebra", title:"전개(곱셈공식) 및 활용", 
+   explain:"(a+b)^2 등을 이용해 복잡한 식을 빠르게 계산해요.",
+   content:"(a+b)^2 = a^2+2ab+b^2\n(a-b)^2 = a^2-2ab+b^2\n(a+b)(a-b)=a^2-b^2",
+   examples:[{q:"(x+3)^2 전개", a:"x^2+6x+9", steps:["x^2 + 2*3*x + 3^2"]}]},
+  {id:2202, grade:"중등 2", part:"algebra", title:"인수분해(기초)", 
+   explain:"식의 모양을 보고 곱의 형태로 바꿔서 방정식을 쉽게 풀어요.",
+   content:"예: x^2+5x+6 = (x+2)(x+3) — 두 수의 합이 5, 곱이 6인 수 찾기.",
+   examples:[{q:"x^2+7x+10 인수분해", a:"(x+5)(x+2)", steps:["합 7, 곱 10인 수는 5,2"]}]},
+  {id:2203, grade:"중등 2", part:"function", title:"일차함수와 기울기", 
+   explain:"y=ax+b에서 a는 직선의 기울기, b는 y절편이에요.",
+   content:"기울기 a = (y2-y1)/(x2-x1). 기울기가 양수면 오른쪽 위로 증가.",
+   examples:[{q:"점 (1,2),(3,6)의 기울기", a:"(6-2)/(3-1)=2", steps:["기울기=4/2=2"]}]},
+  {id:2204, grade:"중등 2", part:"geometry", title:"피타고라스 정리(직각삼각형)", 
+   explain:"직각삼각형에서 두 변의 제곱의 합은 빗변 제곱과 같아요.",
+   content:"a^2 + b^2 = c^2 (c는 빗변). 예: 한 변 5, 다른 변 12 → 빗변 13.",
+   examples:[{q:"3,4의 직각변 → 빗변?", a:"5", steps:["3^2+4^2=9+16=25 → √25=5"]}]},
+
+  /* 중등 3 */
+  {id:3301, grade:"중등 3", part:"algebra", title:"이차방정식 - 근과 판별식", 
+   explain:"ax^2+bx+c=0의 해를 판별식으로 확인한 뒤, 근의 공식을 써서 구해요.",
+   content:"판별식 D=b^2-4ac\nD>0 → 서로 다른 두 실근, D=0 → 중근, D<0 → 실근 없음(허수).",
+   examples:[{q:"x^2-5x+6=0의 해", a:"x=2,3", steps:["D=25-24=1 → x=(5±1)/2 → 3,2"]}]},
+  {id:3302, grade:"중등 3", part:"function", title:"이차함수의 꼭짓점(위치)", 
+   explain:"포물선의 최소/최댓값 위치를 알려줘요. x좌표는 -b/(2a)에요.",
+   content:"y=ax^2+bx+c → 꼭짓점 x = -b/(2a). y값은 그 x를 대입해 구함.",
+   examples:[{q:"y=2x^2-8x+3 꼭짓점", a:"x=2 → y=2*4-16+3=-5", steps:["-b/(2a)=8/(4)=2","y(2)=-5"]}]},
+  {id:3303, grade:"중등 3", part:"trig", title:"삼각비(정의 및 기본관계)", 
+   explain:"직각삼각형에서 각과 변의 길이 비를 이용해 각을 다뤄요.",
+   content:"sinθ=오른쪽/빗변, cosθ=아래/빗변, tanθ=오른쪽/아래. tanθ=sinθ/cosθ",
+   examples:[{q:"각 30°에서 sin 값", a:"1/2", steps:["표준 삼각비: sin30°=1/2"]}]},
+  {id:3304, grade:"중등 3", part:"prob", title:"평균·분산·표준편차(계산 단계)", 
+   explain:"평균은 중심, 분산은 편차 제곱의 평균, 표준편차는 분산의 제곱근이에요.",
+   content:"계산 순서: 평균→편차→편차제곱→합→나누기→√\n(시그마 없이 단계별 계산 설명)",
+   examples:[{q:"데이터 [2,4,6,8]의 표준편차", a:"√5 ≈ 2.236", steps:["합=20 평균=5","편차² 합=20","분산=20/4=5","표준편차=√5"]}]},
+
+  /* 고등 - 2025 개편 반영(요약 및 자세한 유도/예제 포함) */
+  {id:4101, grade:"고등 1", part:"algebra", title:"다항식과 인수분해(고등 요약)", 
+   explain:"중등에서 배운 인수분해를 확장해 복잡한 다항식의 인수분해와 그래프 연관성을 다룹니다.",
+   content:"예: x^3 - 1 = (x-1)(x^2+x+1)\n유도: x^3-1=(x-1)(x^2+x+1)라 가정하고 전개해 확인.",
+   examples:[{q:"x^3+8 인수분해", a:"(x+2)(x^2-2x+4)", steps:["(a^3+b^3)=(a+b)(a^2-ab+b^2)에서 a=x,b=2"]}]},
+  {id:4201, grade:"고등 1", part:"function", title:"지수와 로그(정의와 법칙)", 
+   explain:"지수함수와 로그는 성장/감소를 다루고, 로그는 지수의 역함수예요.",
+   content:"법칙: log_a(xy)=log_a x + log_a y, log_a(x^k)=k log_a x\n예: 2^3=8 ↔ log_2 8=3",
+   examples:[{q:"log_2 32 =", a:"5", steps:["2^5=32 → log_2 32=5"]}]},
+  {id:4202, grade:"고등 2", part:"algebra", title:"수열(등차·등비) 유도 및 합", 
+   explain:"항의 규칙을 식으로 나타내고 합 공식으로 빠르게 합을 구해요.",
+   content:"등차 a_n = a_1 + (n-1)d, S_n = n/2(a1 + a_n)\n등비 a_n = a_1 r^{n-1}, S_n = a_1(1-r^n)/(1-r) (r≠1)",
+   examples:[{q:"1,3,5,... n=10 합", a:"100", steps:["a1=1, a10=19 → S10=10/2*(1+19)=100"]}]},
+  {id:4301, grade:"고등 2", part:"trig", title:"삼각함수의 항등식(유도)", 
+   explain:"sin, cos의 관계와 합각공식을 유도해 각도 계산에 활용해요.",
+   content:"sin^2 x + cos^2 x = 1\n합각: sin(A+B)=sinA cosB + cosA sinB (유도는 단위원 사용)",
+   examples:[{q:"sin(A+B) 유도 필요?", a:"유도는 단위원 좌표 이용", steps:["단위원에서 각도의 합 표현 후 좌표 합성"]}]},
+  {id:4401, grade:"고등 2", part:"linear", title:"행렬 기초(연립방정식과 행렬)", 
+   explain:"행렬은 데이터와 연립방정식을 정리해주는 도구예요. 2x2 역행렬로 선형 시스템을 풀 수 있어요.",
+   content:"2x2 역행렬: A = [[a,b],[c,d]] 이면 det = ad-bc, A^{-1} = 1/det * [[d,-b],[-c,a]] (det≠0)",
+   examples:[{q:"[ [2,1],[1,1]] x = [5,3] 풀기", a:"x=[2,1]", steps:["역행렬 구해 곱하면 해"]}]},
+  {id:4501, grade:"고등 3", part:"calc", title:"극한의 직관(정의 없이 이해)", 
+   explain:"x가 어떤 값에 가까워질 때 함수값이 어떤 값에 가까워지는지를 보는 개념이에요.",
+   content:"예: lim_{x→0} sin x / x = 1 (작은 각도 근사로 설명 가능)",
+   examples:[{q:"lim_{x→0} (1+x)^{1/x}", a:"e", steps:["자연로그 취하고 지수근사로 설명"]}]},
+  {id:4502, grade:"고등 3", part:"calc", title:"미분 - 정의와 간단 유도", 
+   explain:"미분은 순간 변화율이에요. 순간 기울기를 구한다고 생각하면 쉬워요.",
+   content:"정의: f'(x)=lim_{h→0}(f(x+h)-f(x))/h\n유도 예: f(x)=x^n → f'(x)=n x^{n-1} (증명은 이항정리 사용)",
+   examples:[{q:"f(x)=x^3 의 도함수", a:"3x^2", steps:["(x+h)^3 - x^3)/h 전개→한계값 → 3x^2"]}]},
+  {id:4503, grade:"고등 3", part:"calc", title:"적분 - 넓이의 이해와 기본적 공리", 
+   explain:"적분은 곡선 아래의 넓이를 구하는 방법이에요. 적분은 미분의 역과 관계가 있어요.",
+   content:"기본정리: ∫_a^b f(x) dx = F(b)-F(a) (F' = f)\n예: ∫_0^1 x dx = 1/2",
+   examples:[{q:"∫_0^2 x^2 dx", a:"8/3", steps:["원시함수 F(x)=x^3/3 → F(2)-F(0)=8/3"]}]},
+  {id:4601, grade:"고등 3", part:"prob", title:"이항분포(응용)", 
+   explain:"성공/실패가 두 가지인 시행을 여러 번 했을 때의 성공 횟수 확률을 구해요.",
+   content:"P(X=k)=C(n,k) p^k (1-p)^{n-k}\n조합 C(n,k)=n!/(k!(n-k)!)",
+   examples:[{q:"동전 3번에서 앞면 2번 확률", a:"3*(1/2)^3 = 3/8", steps:["C(3,2)=3, p=1/2 → 3*(1/2)^2*(1/2)=3/8"]}]}
+];
+
+const GRADES = ["중등 1","중등 2","중등 3","고등 1","고등 2","고등 3"];
+let state = { grade:"all", part:"all", query:"" };
+
+/* DOM */
+const el = {
+  gradeSelect: document.getElementById("gradeSelect"),
+  partSelect: document.getElementById("partSelect"),
+  searchInput: document.getElementById("searchInput"),
+  cards: document.getElementById("cards"),
+  gradeQuick: document.getElementById("gradeQuick"),
+  countChip: document.getElementById("countChip"),
+  modalRoot: document.getElementById("modalRoot"),
+  resetBtn: document.getElementById("resetBtn"),
+  downloadBtn: document.getElementById("downloadBtn")
+};
+
+function init(){
+  const oAll = document.createElement("option"); oAll.value="all"; oAll.textContent="전체 학년"; el.gradeSelect.appendChild(oAll);
+  GRADES.forEach(g=>{ const o=document.createElement("option"); o.value=g; o.textContent=g; el.gradeSelect.appendChild(o); });
+
+  GRADES.forEach(g=>{ const b=document.createElement("button"); b.className="grade-btn"; b.textContent=g.replace("중등 ","중").replace("고등 ","고"); b.title=g;
+    b.addEventListener("click", ()=>{ state.grade=g; el.gradeSelect.value=g; updateActiveButtons(); render(); }); el.gradeQuick.appendChild(b);
+  });
+
+  el.gradeSelect.addEventListener("change",(e)=>{ state.grade=e.target.value; updateActiveButtons(); render(); });
+  el.partSelect.addEventListener("change",(e)=>{ state.part=e.target.value; render(); });
+  el.searchInput.addEventListener("input",(e)=>{ state.query=e.target.value.trim(); render(); });
+  el.resetBtn.addEventListener("click", ()=>{ state={grade:"all", part:"all", query:""}; el.gradeSelect.value="all"; el.partSelect.value="all"; el.searchInput.value=""; updateActiveButtons(); render(); });
+  el.downloadBtn.addEventListener("click", downloadData);
+
+  render();
+}
+
+function updateActiveButtons(){
+  const bs = el.gradeQuick.querySelectorAll(".grade-btn");
+  bs.forEach(b=> b.classList.toggle("active", b.title === state.grade));
+}
+
+function matches(item){
+  if(state.grade !== "all" && item.grade !== state.grade) return false;
+  if(state.part !== "all" && item.part !== state.part) return false;
+  if(state.query){
+    const q = state.query.toLowerCase();
+    if(!((item.title||"").toLowerCase().includes(q) || (item.explain||"").toLowerCase().includes(q) || (item.content||"").toLowerCase().includes(q))) return false;
+  }
+  return true;
+}
+
+function render(){
+  const list = FORMULAS.filter(matches);
+  el.cards.innerHTML = "";
+  el.countChip.textContent = `${list.length}개 항목`;
+  if(list.length===0){ el.cards.innerHTML = '<div class="small">조건에 맞는 항목이 없습니다.</div>'; return; }
+  list.forEach(item=>{
+    const c = document.createElement("article"); c.className="card";
+    c.innerHTML = `<h3>${escapeHtml(item.title)}</h3>
+      <div class="meta">${escapeHtml(item.grade)} · ${escapeHtml(item.part)}</div>
+      <div class="small">${escapeHtml(item.explain||'')}</div>
+      <div class="expr">${escapeHtml(item.content||'')}</div>
+      <div style="margin-top:auto"><button class="btn" data-id="${item.id}" onclick="openDetail(${item.id})">예제/상세 보기</button></div>`;
+    el.cards.appendChild(c);
+  });
+  MathJax.typesetPromise && MathJax.typesetPromise();
+}
+
+function openDetail(id){
+  const item = FORMULAS.find(f=>f.id===id);
+  if(!item) return;
+  el.modalRoot.classList.remove("hidden"); el.modalRoot.innerHTML=`<div class="modal-back" id="modalBack"></div>`; el.modalRoot.setAttribute("aria-hidden","false");
+  const mb = document.getElementById("modalBack");
+  const container = document.createElement("div"); container.className="modal"; mb.appendChild(container);
+  container.innerHTML = `<h2>${escapeHtml(item.title)}</h2>
+    <div class="meta">${escapeHtml(item.grade)} · ${escapeHtml(item.part)}</div>
+    <div style="margin-top:8px"><strong>설명</strong><div class="small">${escapeHtml(item.explain||'')}</div></div>
+    <div style="margin-top:8px"><strong>공식/내용</strong><div class="expr">${escapeHtml(item.content||'')}</div></div>`;
+  if(item.examples && item.examples.length){
+    const exHtml = item.examples.map((ex, i)=>`<div style="margin-top:10px"><strong>예제 ${i+1}.</strong><div>${escapeHtml(ex.q)}</div><div style="margin-top:6px"><em>정답:</em> ${escapeHtml(ex.a)}</div><div style="margin-top:6px"><em>풀이:</em><ol>${(ex.steps||[]).map(s=>`<li>${escapeHtml(s)}</li>`).join('')}</ol></div></div>`).join('');
+    container.innerHTML += `<div style="margin-top:10px"><strong>예제</strong>${exHtml}</div>`;
+  }
+  container.innerHTML += `<div style="text-align:right;margin-top:12px"><button class="btn" id="closeModal">닫기</button></div>`;
+  mb.addEventListener("click",(e)=>{ if(e.target===mb) hideModal(); });
+  container.querySelector("#closeModal").addEventListener("click", hideModal);
+  MathJax.typesetPromise && MathJax.typesetPromise();
+}
+
+function hideModal(){ el.modalRoot.classList.add("hidden"); el.modalRoot.innerHTML=""; el.modalRoot.setAttribute("aria-hidden","true"); }
+
+function escapeHtml(s){ return (s||"").replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;'); }
+
+function downloadData(){
+  const data = JSON.stringify(FORMULAS, null, 2);
+  const blob = new Blob([data], {type:"application/json"});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a"); a.href = url; a.download = "formulas_mid_high_detailed.json"; a.click();
+  URL.revokeObjectURL(url);
+}
+
+init();
+</script>
+</body>
+</html>
